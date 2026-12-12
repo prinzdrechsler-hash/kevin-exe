@@ -16,19 +16,88 @@
   #row span { color: #5fbf6c; }
   #in { flex: 1; background: transparent; border: 0; outline: 0; color: #c8ffd0; font: inherit; caret-color: #9fe8a8; }
   .err { color: #ff7b7b; } .dim { color: #5c7a62; } .ok { color: #7dffa0; }
-  #mobile { display: none; position: fixed; inset: 0; background: #0b0d12; padding: 32px; box-sizing: border-box; font-size: 17px; line-height: 1.5; }
+  #mobile { display: none; position: fixed; inset: 0; background: radial-gradient(ellipse at top, #13202b, #0b0d12 70%); padding: 28px 22px 40px; box-sizing: border-box; font-family: Menlo, ui-monospace, monospace; font-size: 16px; line-height: 1.55; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #mobile .bar { display: flex; gap: 6px; align-items: center; margin-bottom: 18px; color: #5c7a62; font-size: 12px; }
+  #mobile .bar i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  #mobile .l { min-height: 1.55em; white-space: pre-wrap; word-break: break-word; }
+  #mobile .w { color: #e8f5e9; } .y { color: #ffd23c; } .big { font-size: 26px; font-weight: 700; color: #7dffa0; letter-spacing: .04em; }
+  #mobile .laugh { color: #ff9f5a; font-weight: 700; }
+  #mobile .cur { display: inline-block; width: .6em; background: #9fe8a8; animation: b 1s steps(1) infinite; }
+  @keyframes b { 50% { opacity: 0; } }
+  #mobile button { margin-top: 14px; background: #1f3a26; color: #c8ffd0; border: 1px solid #2f6b3a; border-radius: 8px; padding: 12px 16px; font: inherit; width: 100%; }
+  #mobile .tap { color: #3f5547; font-size: 12px; margin-top: 22px; }
 </style>
 </head>
 <body>
 <div id="wrap"><canvas id="c" width="320" height="180"></canvas></div>
 <div id="con"><div id="out"></div><div id="row"><span>kevin@build-24.12:~$</span><input id="in" autocomplete="off" spellcheck="false"></div></div>
 <div id="mobile">
-  <p>&gt; KEVIN.EXE build 24.12</p>
-  <p class="err">&gt; FEHLER: Kein Keyboard erkannt.</p>
-  <p>&gt; Dieser Build läuft nur auf einem Rechner mit Tastatur.<br>&gt; Öffne diese Adresse am PC:</p>
-  <p style="color:#ffd23c;word-break:break-all">&gt; prinzdrechsler-hash.github.io/kevin-exe</p>
+  <div class="bar"><i style="background:#ff5f56"></i><i style="background:#ffbd2e"></i><i style="background:#27c93f"></i>&nbsp; kevin@build-24.12</div>
+  <div id="mout"></div>
+  <div class="tap" id="mtap">(tippen zum Vorspulen)</div>
 </div>
-<script src="payload.js?v=mxktw5ej"></script>
-<script src="game.js?v=mxktw5ej"></script>
+<script>
+(() => {
+  const touch = matchMedia("(pointer: coarse)").matches && !matchMedia("(pointer: fine)").matches;
+  if (!touch) return;
+  const URL_ = "prinzdrechsler-hash.github.io/kevin-exe";
+  // [text, klasse, pause danach in ms]
+  const L = [
+    ["> KEVIN.EXE build 24.12", "", 300],
+    ["> Gerät wird geprüft ...", "dim", 700],
+    ["> Handy erkannt. Keine Tastatur.", "err", 900],
+    ["", "", 200],
+    ["Hallo Kevin!", "big", 400],
+    ["Frohe Weihnachten.", "w", 900],
+    ["", "", 100],
+    ["Ich hab mir sagen lassen,", "w", 150],
+    ["du bist jetzt Spieleentwickler.", "w", 700],
+    ["Respekt. Ehrlich.", "w", 1100],
+    ["", "", 100],
+    ["Aber eine Frage lässt mich nicht los:", "w", 800],
+    ["Kannst du wirklich Spiele entwickeln ...", "w", 900],
+    ["... oder macht das alles die KI?", "y", 1100],
+    ["", "", 100],
+    ["HAHAHAHAHAHAHA", "laugh", 1200],
+    ["", "", 100],
+    ["Finden wir's raus.", "w", 600],
+    ["Schmeiß deinen Rechner an", "w", 100],
+    ["und öffne das hier am PC:", "w", 500],
+    ["", "", 100],
+    [URL_, "y", 400],
+  ];
+  const out = document.getElementById("mout");
+  let i = 0, fast = false;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, fast ? 0 : ms));
+  addEventListener("click", (e) => { if (e.target.tagName !== "BUTTON") fast = true; });
+  async function run() {
+    for (const [t, c, pause] of L) {
+      const d = document.createElement("div"); d.className = "l " + c; out.appendChild(d);
+      const cur = document.createElement("span"); cur.className = "cur"; cur.textContent = " ";
+      for (let k = 0; k < t.length; k++) {
+        d.textContent = t.slice(0, k + 1); d.appendChild(cur);
+        await sleep(c === "laugh" ? 55 : 32);
+      }
+      d.textContent = t; await sleep(pause);
+    }
+    const full = "https://" + URL_ + "/";
+    const b = document.createElement("button"); b.textContent = navigator.share ? "Link an meinen Rechner schicken" : "Adresse kopieren";
+    b.onclick = async () => {
+      try {
+        if (navigator.share) await navigator.share({ title: "KEVIN.EXE", url: full });
+        else { await navigator.clipboard.writeText(full); b.textContent = "Kopiert. Jetzt ab an den Rechner."; }
+      } catch (e) {}
+    };
+    out.appendChild(b);
+    const end = document.createElement("div"); end.className = "l dim"; end.style.marginTop = "18px";
+    end.innerHTML = "> Und Kevin: keine KI. Ich seh das. <span class=cur>&nbsp;</span>";
+    out.appendChild(end);
+    document.getElementById("mtap").remove();
+  }
+  addEventListener("DOMContentLoaded", run);
+})();
+</script>
+<script src="payload.js?v=mxku0tbx"></script>
+<script src="game.js?v=mxku0tbx"></script>
 </body>
 </html>
