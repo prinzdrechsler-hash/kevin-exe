@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KEVIN.EXE</title>
+<!-- TODO(max): Notiz vom Grafiker in assets/ noch rausnehmen, bevor das live geht -->
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d12; color: #9fe8a8; font-family: "Courier New", ui-monospace, monospace; overflow: hidden; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; background: #000; box-shadow: 0 0 0 2px #1d2230, 0 20px 60px #000; }
+  #con { position: fixed; left: 0; right: 0; bottom: 0; height: 42vh; background: rgba(6, 9, 12, 0.96); border-top: 2px solid #2f6b3a; display: none; flex-direction: column; font-size: 15px; }
+  #con.open { display: flex; }
+  #out { flex: 1; overflow-y: auto; padding: 10px 14px; white-space: pre-wrap; line-height: 1.35; }
+  #row { display: flex; padding: 6px 14px 12px; gap: 8px; border-top: 1px solid #1a2a1e; }
+  #row span { color: #5fbf6c; }
+  #in { flex: 1; background: transparent; border: 0; outline: 0; color: #c8ffd0; font: inherit; caret-color: #9fe8a8; }
+  .err { color: #ff7b7b; } .dim { color: #5c7a62; } .ok { color: #7dffa0; }
+  #mobile { display: none; position: fixed; inset: 0; background: #0b0d12; padding: 32px; box-sizing: border-box; font-size: 17px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="320" height="180"></canvas></div>
+<div id="con"><div id="out"></div><div id="row"><span>kevin@build-24.12:~$</span><input id="in" autocomplete="off" spellcheck="false"></div></div>
+<div id="mobile">
+  <p>&gt; KEVIN.EXE build 24.12</p>
+  <p class="err">&gt; FEHLER: Kein Keyboard erkannt.</p>
+  <p>&gt; Dieser Build läuft nur auf einem Rechner mit Tastatur.<br>&gt; Öffne diese Adresse am PC.</p>
+</div>
+<script src="payload.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
