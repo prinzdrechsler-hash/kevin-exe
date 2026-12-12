@@ -36,75 +36,69 @@
     <div class="l w">Dieser Chip hilft dir bei Station 2.</div>
     <div class="l w">Aber nur, wenn du schon so weit bist.</div>
     <div class="l">&nbsp;</div>
-    <div class="l y">Gib die drei Wörter ein, die du gefunden hast:</div>
+    <div class="l y">Gib die markierten Wörter ein. Genau so, genau in der Reihenfolge:</div>
     <form id="f" style="display:block" autocomplete="off">
-      <input id="in" placeholder="wort.wort.wort" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <input id="in" placeholder="wort wort wort" autocapitalize="none" autocorrect="off" spellcheck="false">
       <button type="submit">Entsperren</button>
     </form>
     <div id="msg" class="l"></div>
-    <div class="l dim" style="margin-top:22px">Keine drei Wörter? Dann bist du zu früh.<br>Erst das Spiel. Am Laptop. Ohne KI.</div>
+    <div class="l dim" style="margin-top:22px">Keine markierten Wörter? Dann bist du zu früh.<br>Erst das Spiel. Am Laptop. Ohne KI.</div>
   </div>
   <div id="res">
     <div class="l ok">&gt; Entsperrt.</div>
     <div class="l">&nbsp;</div>
-    <div class="big">Drei Wörter. Ein Ort.</div>
-    <div class="l w" style="margin-top:8px">Du hast drei Wörter. Irgendwo ist ein Ort, der so heißt.<br>Find raus, wo. Ohne KI.</div>
+    <div class="big">Ab jetzt hilft nur Hirn.</div>
+    <div class="l w" style="margin-top:8px">Oder Geduld. Der Tresor verrät dir nach und nach mehr.<br>Komm immer mal wieder her.</div>
     <div id="tips"></div>
-    <div id="wait" class="card" style="display:none"><div class="l dim" id="waittxt"></div></div>
-    <div class="l dim" style="margin-top:18px">&gt; Tipps kommen mit der Zeit. Wer schneller ist, braucht sie nicht.</div>
+    <div id="wait" class="card"><div class="l dim" id="waittxt">&gt; verbinde ...</div></div>
+    <div class="l dim" style="margin-top:18px">&gt; Wer selbst draufkommt, braucht nicht zu warten.</div>
   </div>
 </main>
-<script src="hint.js?v=mxkv2b5a"></script>
+<script src="hint.js?v=mxkva9ve"></script>
 <script>
 (() => {
   const norm = (s) => String(s).toLowerCase().replace(/\/+/g, " ").replace(/[^a-zäöüß]+/g, ".").replace(/^\.+|\.+$/g, "");
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-  const SNARK = ["Falsch. Und nein, die KI weiß es auch nicht.", "Nope. Hast du in den Käse geschaut?", "Immer noch falsch. Drei Wörter, Kevin. Drei.", "Tipp: Die Wörter standen auf dem Zettel. Im Käse. Bei Mama."];
-  let tries = 0;
-  async function open(words) {
-    const H = window.HINT;
+  const SNARK = ["Falsch. Und nein, die KI weiß es auch nicht.", "Nope. Hast du in den Käse geschaut?", "Immer noch falsch. Markiert, Kevin. Gelb. Kann man nicht übersehen.", "Tipp: Der Zettel. Im Käse. Bei Mama."];
+  const H = window.HINT; let tries = 0, timer = null;
+  const dec = async (key, blob) => JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(blob.iv) }, key, b64(blob.data))));
+  async function gate(words) {
     const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(words), "PBKDF2", false, ["deriveKey"]);
-    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(H.salt), iterations: H.iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(H.iv) }, key, b64(H.data));
-    return JSON.parse(new TextDecoder().decode(pt));
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(H.gate.salt), iterations: H.gate.iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    return dec(key, H.gate);
   }
-  // Gestufte Tipps: [Minuten nach dem Entsperren, Text]
-  const TIPS = [
-    [0, "Die Welt ist aufgeteilt. In Quadrate, 3 mal 3 Meter. Jedes Quadrat hat einen Namen aus genau drei Wörtern. Deins steht auf dem Zettel."],
-    [10, "Die drei Schrägstriche vorne sind kein Deko-Element. Wer so eine Adresse schreibt, hat eine App dafür gebaut."],
-    [25, "Übersetz mal ins Englische, was du da in der Hand hältst: \"Was? Drei Wörter.\" Und dann such genau danach."],
-    [45, "Okay, letzter Tipp. Die App heißt so, wie es klingt."],
-  ];
-  let H = null;
-  function show(h) {
-    H = h;
+  function unlocked() {
     document.getElementById("lock").style.display = "none";
     document.getElementById("res").style.display = "block";
-    if (!localStorage.getItem("kx_nfc_t0")) localStorage.setItem("kx_nfc_t0", Date.now());
-    render(); setInterval(render, 1000);
+    poll(); if (!timer) timer = setInterval(poll, 60000);
   }
-  function render() {
-    const mins = (Date.now() - +localStorage.getItem("kx_nfc_t0")) / 60000;
-    const box = document.getElementById("tips");
-    let shown = 0, html = "";
-    TIPS.forEach(([m, t], i) => { if (mins >= m) { shown++; html += '<div class="tip"><div class="n">TIPP ' + (i + 1) + "/" + TIPS.length + "</div>" + t + "</div>"; } });
-    if (shown === TIPS.length) html += '<a class="btn" target="_blank" rel="noopener" href="https://what3words.com/' + H.w3w + '">Na gut. Hier ist die Karte.</a>';
-    if (box.innerHTML !== html) box.innerHTML = html;
-    const wait = document.getElementById("wait");
-    if (shown < TIPS.length) {
-      const left = Math.max(0, TIPS[shown][0] * 60 - Math.floor(mins * 60));
-      wait.style.display = "block";
-      document.getElementById("waittxt").textContent = "> Nächster Tipp in " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + ". Oder du denkst einfach selbst nach.";
-    } else wait.style.display = "none";
+  const fmt = (t) => { const d = new Date(t * 1000); return d.toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " Uhr"; };
+  async function poll() {
+    let k;
+    try { k = await (await fetch("keys.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (e) { return; }
+    let html = "";
+    for (let i = 0; i < k.released.length; i++) {
+      try {
+        const key = await crypto.subtle.importKey("raw", b64(k.released[i]), "AES-GCM", false, ["decrypt"]);
+        const t = await dec(key, H.tips[i]);
+        html += '<div class="tip"><div class="n">TIPP ' + (i + 1) + "/" + H.tips.length + "</div>" + t.text.replace(/</g, "&lt;") + "</div>";
+        if (t.w3w) html += '<a class="btn" target="_blank" rel="noopener" href="https://what3words.com/' + t.w3w + '">Karte öffnen</a>';
+      } catch (e) {}
+    }
+    const box = document.getElementById("tips"); if (box.innerHTML !== html) box.innerHTML = html;
+    const w = document.getElementById("wait"), wt = document.getElementById("waittxt");
+    if (!k.start) { w.style.display = "block"; wt.textContent = "> System fährt hoch ... Der erste Tipp kommt in ein paar Stunden. Komm später wieder."; }
+    else if (k.next) { w.style.display = "block"; wt.textContent = "> Nächster Tipp frühestens: " + fmt(k.next) + ". Oder du denkst einfach selbst nach."; }
+    else w.style.display = "none";
   }
   const saved = localStorage.getItem("kx_nfc");
-  if (saved) open(saved).then(show).catch(() => localStorage.removeItem("kx_nfc"));
+  if (saved) gate(saved).then(unlocked).catch(() => localStorage.removeItem("kx_nfc"));
   document.getElementById("f").addEventListener("submit", async (e) => {
     e.preventDefault();
     const msg = document.getElementById("msg"), w = norm(document.getElementById("in").value);
     if (!w) return;
     msg.className = "l dim"; msg.textContent = "> prüfe ...";
-    try { const h = await open(w); localStorage.setItem("kx_nfc", w); show(h); }
+    try { await gate(w); localStorage.setItem("kx_nfc", w); unlocked(); }
     catch (err) { msg.className = "l err"; msg.textContent = "> " + SNARK[Math.min(tries++, SNARK.length - 1)]; }
   });
 })();

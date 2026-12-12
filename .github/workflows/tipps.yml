@@ -1,0 +1,29 @@
+name: tipps
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: tipps
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node .github/scripts/tipps.mjs
+        env:
+          NFC_START: ${{ vars.NFC_START }}
+          TIP_KEYS: ${{ secrets.TIP_KEYS }}
+      - name: commit
+        run: |
+          if [ -n "$(git status --porcelain nfc/keys.json)" ]; then
+            git config user.name "tresor-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add nfc/keys.json
+            git commit -m "tipp freigegeben"
+            git push
+          fi
