@@ -22,6 +22,8 @@
   .w3 { background: #fff; color: #111; font-weight: 700; font-size: 20px; border-radius: 8px; padding: 12px; text-align: center; margin: 12px 0; }
   .w3 span { color: #e11f26; }
   ol { padding-left: 22px; margin: 8px 0; color: #e8f5e9; } li { margin: 6px 0; }
+  .tip { background: #0e1420; border: 1px solid #2f6b3a; border-radius: 10px; padding: 14px 16px; margin: 14px 0 0; color: #e8f5e9; }
+  .tip .n { color: #ffd23c; font-size: 12px; letter-spacing: .1em; margin-bottom: 4px; }
 </style>
 </head>
 <body>
@@ -46,22 +48,13 @@
     <div class="l ok">&gt; Entsperrt.</div>
     <div class="l">&nbsp;</div>
     <div class="big">Drei Wörter. Ein Ort.</div>
-    <div class="l w" style="margin-top:8px">Keine Panik, das ist keine Geheimsprache.</div>
-    <div class="card">
-      <div class="w">Die App <b class="y">what3words</b> hat die ganze Welt in 3&times;3-Meter-Quadrate aufgeteilt. Jedes Quadrat hat drei Wörter als Adresse.</div>
-      <div class="w3"><span>///</span><span id="ww" style="color:#111"></span></div>
-      <ol>
-        <li>Unten auf den Knopf tippen (oder die App laden)</li>
-        <li>Die drei Wörter zeigen dir den Punkt auf der Karte</li>
-        <li>Navigation starten und hinfahren</li>
-      </ol>
-    </div>
-    <a class="btn" id="go" href="#" target="_blank" rel="noopener">Auf der Karte öffnen</a>
-    <div class="l w" style="margin-top:20px">Dort angekommen: Frag nach <span class="y">Thomas</span>.</div>
-    <div class="l dim" style="margin-top:18px">&gt; Siehst du, ganz ohne KI. Fast.</div>
+    <div class="l w" style="margin-top:8px">Du hast drei Wörter. Irgendwo ist ein Ort, der so heißt.<br>Find raus, wo. Ohne KI.</div>
+    <div id="tips"></div>
+    <div id="wait" class="card" style="display:none"><div class="l dim" id="waittxt"></div></div>
+    <div class="l dim" style="margin-top:18px">&gt; Tipps kommen mit der Zeit. Wer schneller ist, braucht sie nicht.</div>
   </div>
 </main>
-<script src="hint.js?v=mxkuvtkr"></script>
+<script src="hint.js?v=mxkv2b5a"></script>
 <script>
 (() => {
   const norm = (s) => String(s).toLowerCase().replace(/\/+/g, " ").replace(/[^a-zäöüß]+/g, ".").replace(/^\.+|\.+$/g, "");
@@ -75,11 +68,34 @@
     const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(H.iv) }, key, b64(H.data));
     return JSON.parse(new TextDecoder().decode(pt));
   }
+  // Gestufte Tipps: [Minuten nach dem Entsperren, Text]
+  const TIPS = [
+    [0, "Die Welt ist aufgeteilt. In Quadrate, 3 mal 3 Meter. Jedes Quadrat hat einen Namen aus genau drei Wörtern. Deins steht auf dem Zettel."],
+    [10, "Die drei Schrägstriche vorne sind kein Deko-Element. Wer so eine Adresse schreibt, hat eine App dafür gebaut."],
+    [25, "Übersetz mal ins Englische, was du da in der Hand hältst: \"Was? Drei Wörter.\" Und dann such genau danach."],
+    [45, "Okay, letzter Tipp. Die App heißt so, wie es klingt."],
+  ];
+  let H = null;
   function show(h) {
+    H = h;
     document.getElementById("lock").style.display = "none";
     document.getElementById("res").style.display = "block";
-    document.getElementById("ww").textContent = h.w3w;
-    document.getElementById("go").href = "https://what3words.com/" + h.w3w;
+    if (!localStorage.getItem("kx_nfc_t0")) localStorage.setItem("kx_nfc_t0", Date.now());
+    render(); setInterval(render, 1000);
+  }
+  function render() {
+    const mins = (Date.now() - +localStorage.getItem("kx_nfc_t0")) / 60000;
+    const box = document.getElementById("tips");
+    let shown = 0, html = "";
+    TIPS.forEach(([m, t], i) => { if (mins >= m) { shown++; html += '<div class="tip"><div class="n">TIPP ' + (i + 1) + "/" + TIPS.length + "</div>" + t + "</div>"; } });
+    if (shown === TIPS.length) html += '<a class="btn" target="_blank" rel="noopener" href="https://what3words.com/' + H.w3w + '">Na gut. Hier ist die Karte.</a>';
+    if (box.innerHTML !== html) box.innerHTML = html;
+    const wait = document.getElementById("wait");
+    if (shown < TIPS.length) {
+      const left = Math.max(0, TIPS[shown][0] * 60 - Math.floor(mins * 60));
+      wait.style.display = "block";
+      document.getElementById("waittxt").textContent = "> Nächster Tipp in " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + ". Oder du denkst einfach selbst nach.";
+    } else wait.style.display = "none";
   }
   const saved = localStorage.getItem("kx_nfc");
   if (saved) open(saved).then(show).catch(() => localStorage.removeItem("kx_nfc"));
