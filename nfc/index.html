@@ -24,6 +24,9 @@
   ol { padding-left: 22px; margin: 8px 0; color: #e8f5e9; } li { margin: 6px 0; }
   .tip { background: #0e1420; border: 1px solid #2f6b3a; border-radius: 10px; padding: 14px 16px; margin: 14px 0 0; color: #e8f5e9; }
   .tip .n { color: #ffd23c; font-size: 12px; letter-spacing: .1em; margin-bottom: 4px; }
+  .must { margin: 16px 0 4px; background: #2a1216; border: 2px solid #ff5f56; border-radius: 10px; padding: 14px 16px; color: #ffe1e1; font-size: 16px; line-height: 1.5; }
+  .must .mh { color: #ff7b7b; font-weight: 800; font-size: 20px; letter-spacing: .12em; margin-bottom: 4px; }
+  .must b { color: #ffd23c; font-size: 18px; }
 </style>
 </head>
 <body>
@@ -49,12 +52,13 @@
     <div class="l">&nbsp;</div>
     <div class="big">Ab jetzt hilft nur Hirn.</div>
     <div class="l w" style="margin-top:8px">Oder Geduld. Der Tresor verrät dir nach und nach mehr.<br>Komm immer mal wieder her.</div>
+    <div class="must"><div class="mh">WICHTIG</div>Du brauchst <b>alle 6 Tipps</b>, um an der nächsten Station weiterzukommen.<br>Auch wenn du vorher draufkommst: Ohne Tipp 6 geht es dort nicht weiter.</div>
     <div id="tips"></div>
     <div id="wait" class="card"><div class="l dim" id="waittxt">&gt; verbinde ...</div></div>
     <div class="l dim" style="margin-top:18px">&gt; Wer selbst draufkommt, braucht nicht zu warten.</div>
   </div>
 </main>
-<script src="hint.js?v=mxkvo0k7"></script>
+<script src="hint.js?v=mxkvrf9k"></script>
 <script>
 (() => {
   const norm = (s) => String(s).toLowerCase().replace(/\/+/g, " ").replace(/[^a-zäöüß]+/g, ".").replace(/^\.+|\.+$/g, "");
