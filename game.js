@@ -63,6 +63,16 @@
   const PH = { g: 0.3, jv: -4.6, sp: 1.5, max: 6 };
   function respawn() { P.x = 30; P.y = GROUND_ROW * T - P.h - 1; P.vx = 0; P.vy = 0; }
   function say(t, n = 180) { toast = t; toastT = n; }
+  // gestufte Hinweise, je oefter Kevin in die Luecke faellt
+  const HINTS = [
+    [1, ["Die Luecke ist zu breit. Die Physik ist kaputt."]],
+    [3, ["CRASH-LOG: physics.cfg ist beschaedigt.", "Reparieren geht nur ueber die Debug-Konsole."]],
+    [5, ["Debug-Konsole: [F1]"]],
+    [8, ["Der Grafiker hat sich die Tastenkombi notiert.", "Er legt alles im Ordner assets/ ab."]],
+    [12, ["Datei: assets/sprites.png", "(einfach hinten an die Adresse haengen)"]],
+  ];
+  let hint = null;
+  function updateHint() { for (const [n, l] of HINTS) if (deaths >= n) hint = l; }
   buildLevel(); respawn();
   if (location.hostname === "localhost") window.__kx = { P, info: () => ({ state, deaths, runDeaths, unlocked: !!secret }) };
 
@@ -74,6 +84,7 @@
   addEventListener("keydown", async (e) => {
     if (conOpen) { if (e.key === "Escape") closeCon(); return; }
     keys[e.key] = true;
+    if (e.key === "F1") { e.preventDefault(); if (state === "play") say("Konsole im Release gesperrt. Nur per Tastenkombi.", 240); return; }
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
     if (state === "title" && e.key === "Enter") { state = "play"; say("physics.cfg: CORRUPT", 240); }
     if (state === "credits" && e.key === "Enter") { state = "play"; respawn(); }
@@ -85,12 +96,12 @@
 
   // ---------- Konsole ----------
   const con = document.getElementById("con"), out = document.getElementById("out"), inp = document.getElementById("in");
-  let conOpen = false, firstOpen = true;
+  let conOpen = false, firstOpen = true, fails = 0;
   const hist = []; let hi = 0;
   function print(t, cls) { const d = document.createElement("div"); if (cls) d.className = cls; d.textContent = t; out.appendChild(d); out.scrollTop = out.scrollHeight; }
   function openCon() {
     conOpen = true; con.classList.add("open"); Object.keys(keys).forEach((k) => (keys[k] = false));
-    if (firstOpen) { firstOpen = false; print("KEVIN.EXE debug console (dev build)", "ok"); print("Wer hat dir den Shortcut verraten? Egal. Tipp 'help'.", "dim"); }
+    if (firstOpen) { firstOpen = false; print("KEVIN.EXE debug console (dev build)", "ok"); print("Wer hat dir den Shortcut verraten? Egal. Tipp 'help', fang mit 'ls' an.", "dim"); }
     setTimeout(() => inp.focus(), 0);
   }
   function closeCon() { conOpen = false; con.classList.remove("open"); inp.blur(); }
@@ -109,7 +120,7 @@
   };
 
   const CMDS = {
-    help: () => print("help            diese Hilfe\nls              Dateien\ncat <datei>     Datei anzeigen\nset <var> <wert>\nget <var>\nreload          Build neu laden\ndebug <option>  Debug-Optionen (siehe: debug)\nclear           Konsole leeren\nexit            zurueck ins Spiel (oder ESC)"),
+    help: () => print("help            diese Hilfe\nls              Dateien\ncat <datei>     Datei anzeigen\nset <var> <wert>\nget <var>\nreload          Build neu laden\ndebug <option>  Debug-Optionen (siehe: debug)\nwhoami          wer bin ich, wer ist admin\nclear           Konsole leeren\nexit            zurueck ins Spiel (oder ESC)"),
     ls: () => print(Object.keys(FILES).join("    ")),
     cat: (a) => { const f = FILES[a[0]]; f ? print(f()) : print("cat: " + (a[0] || "") + ": Datei nicht gefunden", "err"); },
     set: (a) => {
@@ -132,9 +143,10 @@
         const s = await unlock(vars.gravity + ":" + vars.jump);
         secret = s; buildLevel(); buildGhost(); runDeaths = 0; respawn();
         print("Checksumme OK. physics.cfg repariert. Build 24.12 signiert.", "ok");
-        print("Hinweis: Credits nur ohne Tod seit diesem reload.", "dim");
+        print("Hinweis: Credits nur ohne Tod seit diesem reload. Und lies mal todo.txt.", "dim");
       } catch (e) {
         print("CHECKSUM MISMATCH. Build abgelehnt.", "err");
+        if (++fails >= 2) print("Tipp: Datum ohne Punkte, z. B. 24.12.1990 -> 24121990. Wer der Admin ist, verraet 'whoami'.", "dim");
       }
     },
     clear: () => { out.textContent = ""; },
@@ -190,7 +202,7 @@
     P.anim = P.vx && P.on ? P.anim + 1 : 0;
     if (P.y > H + 20) {
       deaths++; if (secret) runDeaths++;
-      say(secret ? "Tod #" + deaths : "Die Luecke ist zu breit. Die Physik ist kaputt.", 150);
+      if (secret) say("Tod #" + deaths, 150); else if (firstOpen) updateHint();
       respawn();
     }
     if (hit(P, FLAG)) {
@@ -243,6 +255,10 @@
     txt("DEATHS " + deaths, 4, 4, "#ffd6d6");
     if (!secret && Math.floor(tick / 30) % 2) txt("physics.cfg: CORRUPT", W - 4, 4, "#ff7b7b", 8, "right");
     if (secret) txt("BUILD 24.12 SIGNED", W - 4, 4, "#7dffa0", 8, "right");
+    if (hint && !secret && firstOpen && toastT <= 0) {
+      ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(0, 16, W, 6 + hint.length * 11);
+      hint.forEach((l, i) => txt(l, W / 2, 19 + i * 11, i ? "#c9d6e2" : "#ffd23c", 8, "center"));
+    }
     if (toastT > 0) { ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(0, 150, W, 14); txt(toast, W / 2, 153, "#fff", 8, "center"); }
     if (showFps) txt(fps + " fps", 4, 14, "#9fe8a8");
   }
