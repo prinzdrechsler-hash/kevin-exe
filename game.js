@@ -407,7 +407,7 @@
       ["Note ........ ausreichend", "#e8f5e9", 8], ["", "", 4],
       ["Bemerkung: Kann ohne KI immerhin springen.", "#d2e0ec", 7], ["Bitte weiter üben.", "#d2e0ec", 7], ["", "", 8],
       ["ZIFFER 1:  " + secret.ziffer, "#ffd23c", 14], ["", "", 8],
-      [secret.naechster_halt, "#e8f5e9", 7], ["", "", 8],
+      ...secret.naechster_halt.split("|").map((l) => [l, "#e8f5e9", 7]), ["", "", 8],
       ["Ziel: " + secret.koordinaten, "#d2e0ec", 7], ["", "", 8], ["ENTER = zurueck", "#a9bccd", 7],
     ];
     const total = lines.reduce((a, l) => a + l[2] + 5, 0);
