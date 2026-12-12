@@ -67,7 +67,7 @@
   const HINTS = [
     [1, ["Die Luecke ist zu breit. Die Physik ist kaputt."]],
     [3, ["CRASH-LOG: physics.cfg ist beschaedigt.", "Reparieren geht nur ueber die Debug-Konsole."]],
-    [5, ["Debug-Konsole: [F1]"]],
+    [5, ["Debug-Konsole: Taste [T]"]],
     [8, ["Der Grafiker hat sich die Tastenkombi notiert.", "Er legt alles im Ordner assets/ ab."]],
     [12, ["Datei: assets/sprites.png", "(einfach hinten an die Adresse haengen)"]],
   ];
@@ -84,7 +84,7 @@
   addEventListener("keydown", async (e) => {
     if (conOpen) { if (e.key === "Escape") closeCon(); return; }
     keys[e.key] = true;
-    if (e.key === "F1") { e.preventDefault(); if (state === "play") say("Konsole im Release gesperrt. Nur per Tastenkombi.", 240); return; }
+    if (e.key === "t" || e.key === "T") { if (state === "play") say("Konsole im Release gesperrt. Nur per Tastenkombi.", 240); return; }
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
     if (state === "title" && e.key === "Enter") { state = "play"; say("physics.cfg: CORRUPT", 240); }
     if (state === "credits" && e.key === "Enter") { state = "play"; respawn(); }
