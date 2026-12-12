@@ -54,51 +54,52 @@
     <div class="l dim" style="margin-top:18px">&gt; Wer selbst draufkommt, braucht nicht zu warten.</div>
   </div>
 </main>
-<script src="hint.js?v=mxkva9ve"></script>
+<script src="hint.js?v=mxkvjiun"></script>
 <script>
 (() => {
   const norm = (s) => String(s).toLowerCase().replace(/\/+/g, " ").replace(/[^a-zäöüß]+/g, ".").replace(/^\.+|\.+$/g, "");
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const SNARK = ["Falsch. Und nein, die KI weiß es auch nicht.", "Nope. Hast du in den Käse geschaut?", "Immer noch falsch. Markiert, Kevin. Gelb. Kann man nicht übersehen.", "Tipp: Der Zettel. Im Käse. Bei Mama."];
-  const H = window.HINT; let tries = 0, timer = null;
-  const dec = async (key, blob) => JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(blob.iv) }, key, b64(blob.data))));
-  async function gate(words) {
+  const H = window.HINT; let tries = 0, P = null;
+  async function open(words) {
     const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(words), "PBKDF2", false, ["deriveKey"]);
-    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(H.gate.salt), iterations: H.gate.iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-    return dec(key, H.gate);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(H.salt), iterations: H.iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(H.iv) }, key, b64(H.data))));
   }
-  function unlocked() {
+  function unlocked(p) {
+    P = p;
+    if (!localStorage.getItem("kx_nfc_t0")) localStorage.setItem("kx_nfc_t0", Date.now());
     document.getElementById("lock").style.display = "none";
     document.getElementById("res").style.display = "block";
-    poll(); if (!timer) timer = setInterval(poll, 60000);
+    render(); setInterval(render, 1000);
   }
-  const fmt = (t) => { const d = new Date(t * 1000); return d.toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " Uhr"; };
-  async function poll() {
-    let k;
-    try { k = await (await fetch("keys.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (e) { return; }
-    let html = "";
-    for (let i = 0; i < k.released.length; i++) {
-      try {
-        const key = await crypto.subtle.importKey("raw", b64(k.released[i]), "AES-GCM", false, ["decrypt"]);
-        const t = await dec(key, H.tips[i]);
-        html += '<div class="tip"><div class="n">TIPP ' + (i + 1) + "/" + H.tips.length + "</div>" + t.text.replace(/</g, "&lt;") + "</div>";
-        if (t.w3w) html += '<a class="btn" target="_blank" rel="noopener" href="https://what3words.com/' + t.w3w + '">Karte öffnen</a>';
-      } catch (e) {}
-    }
+  const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  function render() {
+    const t0 = +localStorage.getItem("kx_nfc_t0"), sec = (Date.now() - t0) / 1000;
+    let html = "", next = null;
+    P.tipps.forEach((t, i) => {
+      if (sec >= t.h * 3600) {
+        html += '<div class="tip"><div class="n">TIPP ' + (i + 1) + "/" + P.tipps.length + "</div>" + esc(t.text) + "</div>";
+        if (i === P.tipps.length - 1) html += '<a class="btn" target="_blank" rel="noopener" href="https://what3words.com/' + P.w3w + '">Karte öffnen</a>';
+      } else if (next === null) next = t0 + t.h * 3600000;
+    });
     const box = document.getElementById("tips"); if (box.innerHTML !== html) box.innerHTML = html;
     const w = document.getElementById("wait"), wt = document.getElementById("waittxt");
-    if (!k.start) { w.style.display = "block"; wt.textContent = "> System fährt hoch ... Der erste Tipp kommt in ein paar Stunden. Komm später wieder."; }
-    else if (k.next) { w.style.display = "block"; wt.textContent = "> Nächster Tipp frühestens: " + fmt(k.next) + ". Oder du denkst einfach selbst nach."; }
-    else w.style.display = "none";
+    if (next) {
+      const left = Math.max(0, Math.round((next - Date.now()) / 1000));
+      const hh = Math.floor(left / 3600), mm = Math.floor((left % 3600) / 60), ss = left % 60;
+      w.style.display = "block";
+      wt.textContent = "> Nächster Tipp in " + hh + ":" + String(mm).padStart(2, "0") + ":" + String(ss).padStart(2, "0") + ". Oder du denkst einfach selbst nach.";
+    } else w.style.display = "none";
   }
   const saved = localStorage.getItem("kx_nfc");
-  if (saved) gate(saved).then(unlocked).catch(() => localStorage.removeItem("kx_nfc"));
+  if (saved) open(saved).then(unlocked).catch(() => localStorage.removeItem("kx_nfc"));
   document.getElementById("f").addEventListener("submit", async (e) => {
     e.preventDefault();
     const msg = document.getElementById("msg"), w = norm(document.getElementById("in").value);
     if (!w) return;
     msg.className = "l dim"; msg.textContent = "> prüfe ...";
-    try { await gate(w); localStorage.setItem("kx_nfc", w); unlocked(); }
+    try { const p = await open(w); localStorage.setItem("kx_nfc", w); unlocked(p); }
     catch (err) { msg.className = "l err"; msg.textContent = "> " + SNARK[Math.min(tries++, SNARK.length - 1)]; }
   });
 })();
