@@ -9,9 +9,14 @@
   const isTouchOnly = matchMedia("(pointer: coarse)").matches && !matchMedia("(pointer: fine)").matches;
   if (isTouchOnly) { document.getElementById("mobile").style.display = "block"; return; }
 
+  // Intern in voller Bildschirmaufloesung zeichnen: Pixelgrafik bleibt kantig, Text wird scharf
+  let K = 1;
   function fit() {
     const s = Math.max(1, Math.floor(Math.min(innerWidth / W, innerHeight / H)));
     cv.style.width = W * s + "px"; cv.style.height = H * s + "px";
+    K = Math.max(1, Math.round(s * (window.devicePixelRatio || 1)));
+    cv.width = W * K; cv.height = H * K;
+    ctx.imageSmoothingEnabled = false;
   }
   addEventListener("resize", fit); fit();
 
@@ -317,9 +322,12 @@
     else ctx.drawImage(spr, sx, sy, sw, sh, dx, dy, sw, sh);
   }
   function txt(s, x, y, c = "#e8f5e9", size = 8, align = "left") {
-    ctx.fillStyle = c; ctx.font = size + "px 'Courier New', monospace"; ctx.textAlign = align; ctx.textBaseline = "top"; ctx.fillText(s, x, y);
+    ctx.font = "600 " + size + "px Menlo, Consolas, 'DejaVu Sans Mono', monospace"; ctx.textAlign = align; ctx.textBaseline = "top";
+    ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillText(s, x + 0.35, y + 0.35);
+    ctx.fillStyle = c; ctx.fillText(s, x, y);
   }
   function draw() {
+    ctx.setTransform(K, 0, 0, K, 0, 0); ctx.imageSmoothingEnabled = false;
     // Himmel
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, "#1b2340"); g.addColorStop(1, "#3c5a7a");
@@ -345,8 +353,8 @@
       ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,.12)";
       for (let c = 18; c <= 44; c++) { ctx.beginPath(); ctx.moveTo(c * T + 0.5, 50); ctx.lineTo(c * T + 0.5, H); ctx.stroke(); }
       for (let r = 5; r <= 17; r++) { ctx.beginPath(); ctx.moveTo(18 * T, r * T + 0.5); ctx.lineTo(45 * T, r * T + 0.5); ctx.stroke(); }
-      for (let c = 18; c <= 44; c++) txt(String(c), c * T + 5, 52, c >= BAU_C[0] && c <= BAU_C[1] ? "#ffd23c" : "#6e8499", 6, "center");
-      for (let r = BAU_R[0]; r <= 17; r++) txt(String(r), Math.max(cx + 2, 18 * T - 9), r * T + 2, r <= BAU_R[1] ? "#ffd23c" : "#6e8499", 6, "left");
+      for (let c = 18; c <= 44; c++) txt(String(c), c * T + 5, 52, c >= BAU_C[0] && c <= BAU_C[1] ? "#ffd23c" : "#a9bccd", 6, "center");
+      for (let r = BAU_R[0]; r <= 17; r++) txt(String(r), Math.max(cx + 2, 18 * T - 9), r * T + 2, r <= BAU_R[1] ? "#ffd23c" : "#a9bccd", 6, "left");
     }
     if (hitbox) {
       ctx.lineWidth = 1;
@@ -377,19 +385,19 @@
       txt(shown, W / 2, y, l === l.toUpperCase() && l.length > 3 ? "#7dffa0" : "#e8f5e9", 8, "center");
       left -= l.length + 1; y += 13;
     }
-    txt((page + 1) + "/" + STORY.length, W - 8, 8, "#6e8499", 7, "right");
+    txt((page + 1) + "/" + STORY.length, W - 8, 8, "#a9bccd", 7, "right");
     if (chars >= pageLen() && Math.floor(tick / 30) % 2) txt(page < STORY.length - 1 ? "ENTER = weiter" : "ENTER = Lernstunde beginnen", W / 2, 158, "#ffd23c", 8, "center");
-    if (page > 0) txt("<- zurück", 8, 166, "#6e8499", 6, "left");
-    if (storySeen) txt("S = überspringen", W - 8, 166, "#6e8499", 6, "right");
+    if (page > 0) txt("<- zurück", 8, 166, "#a9bccd", 6, "left");
+    if (storySeen) txt("S = überspringen", W - 8, 166, "#a9bccd", 6, "right");
   }
   function drawTitle() {
     txt("KEVIN.EXE", W / 2, 28, "#7dffa0", 20, "center");
-    txt("Programmieren ohne KI – eine Lernstunde", W / 2, 54, "#9fb7c9", 8, "center");
+    txt("Programmieren ohne KI – eine Lernstunde", W / 2, 54, "#d2e0ec", 8, "center");
     txt("Copilot: deaktiviert", W / 2, 76, "#ff7b7b", 8, "center");
     txt("ChatGPT: deaktiviert", W / 2, 87, "#ff7b7b", 8, "center");
     txt("Gehirn: bitte einschalten", W / 2, 98, "#ffd23c", 8, "center");
     if (Math.floor(tick / 30) % 2) txt("ENTER drücken", W / 2, 124, "#fff", 8, "center");
-    txt("Pfeiltasten / WASD   Springen: Pfeil hoch oder Leertaste", W / 2, 160, "#6e8499", 6, "center");
+    txt("Pfeiltasten / WASD   Springen: Pfeil hoch oder Leertaste", W / 2, 160, "#a9bccd", 6, "center");
   }
   function drawCredits() {
     creditsT++;
@@ -397,10 +405,10 @@
       ["ZEUGNIS", "#7dffa0", 14], ["", "", 4],
       ["Fach ........ Programmieren ohne KI", "#e8f5e9", 8], ["Schüler ..... Kevin", "#e8f5e9", 8], ["Lehrer ...... Max", "#e8f5e9", 8],
       ["Note ........ ausreichend", "#e8f5e9", 8], ["", "", 4],
-      ["Bemerkung: Kann ohne KI immerhin springen.", "#9fb7c9", 7], ["Bitte weiter üben.", "#9fb7c9", 7], ["", "", 8],
+      ["Bemerkung: Kann ohne KI immerhin springen.", "#d2e0ec", 7], ["Bitte weiter üben.", "#d2e0ec", 7], ["", "", 8],
       ["ZIFFER 1:  " + secret.ziffer, "#ffd23c", 14], ["", "", 8],
       [secret.naechster_halt, "#e8f5e9", 7], ["", "", 8],
-      ["Ziel: " + secret.koordinaten, "#9fb7c9", 7], ["", "", 8], ["ENTER = zurueck", "#6e8499", 7],
+      ["Ziel: " + secret.koordinaten, "#d2e0ec", 7], ["", "", 8], ["ENTER = zurueck", "#a9bccd", 7],
     ];
     const total = lines.reduce((a, l) => a + l[2] + 5, 0);
     let y = Math.max(Math.min(12, H - total - 6), H - creditsT * 0.5);
