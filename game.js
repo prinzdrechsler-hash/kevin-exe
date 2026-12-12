@@ -58,6 +58,21 @@
   const built = [];            // selbst gebaute Bauteile [spalte, zeile]
   const BUDGET = 4, BAU_C = [21, 41], BAU_R = [6, 14];
   let raster = false, passed = false;
+  // Intro-Story zum Durchklicken
+  const STORY = [
+    ["Lieber Kevin,", "", "frohe Weihnachten von deinem kleinen Bruder."],
+    ["Die letzten Jahre hast du dich durch Beton,", "Bauschaum und Eis gekämpft.", "", "Hammer, Meißel, Geschenk. Fertig."],
+    ["Dieses Jahr reicht Muskelkraft nicht.", "", "Dieses Jahr brauchst du dein Gehirn."],
+    ["Vor dir steht ein Tresor.", "Der Code hat 5 Ziffern.", "", "Jede Station dieser Reise verrät dir eine davon."],
+    ["Station 1 ist dieses Spiel.", "", "Du entwickelst ja Spiele.", "Also ... angeblich. Mit KI."],
+    ["Darum gibt's heute eine kleine Lernstunde:", "", "PROGRAMMIEREN OHNE KI.", "", "Copilot aus. ChatGPT aus. Gehirn an."],
+    ["Das wird dauern.", "Deutlich länger als Beton.", "", "Und wenn's dauert: Du bist selbst schuld."],
+    ["Dein Ziel: Knack den Code.", "", "Viel Glück.", "", "- Max"],
+  ];
+  let page = 0, chars = 0;
+  const pageLen = () => STORY[page].join("\n").length;
+  let storySeen = false; try { storySeen = localStorage.getItem("kx_story") === "1"; } catch (e) {}
+  function startPlay() { state = "play"; try { localStorage.setItem("kx_story", "1"); } catch (e) {} say("Lektion 1: Komm über die Lücke. Ohne KI.", 240); }
   let deaths = 0, runDeaths = 0, hitbox = false, toast = "", toastT = 0, tick = 0;
   const vars = { gravity: null, jump: null };
   const P = { x: 30, y: 100, vx: 0, vy: 0, w: 6, h: 10, on: false, face: 1, anim: 0 };
@@ -92,7 +107,16 @@
     keys[e.key] = true;
     if (e.key === "t" || e.key === "T") { if (state === "play") say("Gesperrt. Die Tastenkombi hat der Grafiker.", 240); return; }
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
-    if (state === "title" && e.key === "Enter") { state = "play"; say("Lektion 1: Komm über die Lücke. Ohne KI.", 240); }
+    if (state === "title" && e.key === "Enter") { state = "story"; page = 0; chars = 0; return; }
+    if (state === "story") {
+      if (["Enter", " ", "ArrowRight"].includes(e.key)) {
+        if (chars < pageLen()) chars = pageLen();
+        else if (page < STORY.length - 1) { page++; chars = 0; }
+        else startPlay();
+      } else if (e.key === "ArrowLeft" && page > 0) { page--; chars = pageLen(); }
+      else if ((e.key === "s" || e.key === "S") && storySeen) startPlay();
+      return;
+    }
     if (state === "credits" && e.key === "Enter") { state = "play"; respawn(); }
     buf.push(e.key.length === 1 ? e.key.toLowerCase() : e.key);
     if (buf.length > 8) buf.shift();
@@ -301,6 +325,7 @@
     g.addColorStop(0, "#1b2340"); g.addColorStop(1, "#3c5a7a");
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     if (state === "title") return drawTitle();
+    if (state === "story") return drawStory();
     if (state === "credits") return drawCredits();
     const cx = Math.round(Math.max(0, Math.min(LW - W, P.x - W / 2)));
     // Huegel (Parallax)
@@ -341,6 +366,21 @@
     }
     if (toastT > 0) { ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(0, 150, W, 14); txt(toast, W / 2, 153, "#fff", 8, "center"); }
     if (showFps) txt(fps + " fps", 4, 14, "#9fe8a8");
+  }
+  function drawStory() {
+    ctx.fillStyle = "rgba(6,9,14,.85)"; ctx.fillRect(0, 0, W, H);
+    if (chars < pageLen() && tick % 2 === 0) chars++;
+    const lines = STORY[page];
+    let left = chars, y = 90 - lines.length * 7;
+    for (const l of lines) {
+      const shown = l.slice(0, Math.max(0, left));
+      txt(shown, W / 2, y, l === l.toUpperCase() && l.length > 3 ? "#7dffa0" : "#e8f5e9", 8, "center");
+      left -= l.length + 1; y += 13;
+    }
+    txt((page + 1) + "/" + STORY.length, W - 8, 8, "#6e8499", 7, "right");
+    if (chars >= pageLen() && Math.floor(tick / 30) % 2) txt(page < STORY.length - 1 ? "ENTER = weiter" : "ENTER = Lernstunde beginnen", W / 2, 158, "#ffd23c", 8, "center");
+    if (page > 0) txt("<- zurück", 8, 166, "#6e8499", 6, "left");
+    if (storySeen) txt("S = überspringen", W - 8, 166, "#6e8499", 6, "right");
   }
   function drawTitle() {
     txt("KEVIN.EXE", W / 2, 28, "#7dffa0", 20, "center");
