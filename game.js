@@ -57,7 +57,7 @@
   let state = "title";
   const built = [];            // selbst gebaute Bauteile [spalte, zeile]
   const BUDGET = 4, BAU_C = [21, 41], BAU_R = [6, 14];
-  let raster = false;
+  let raster = false, passed = false;
   let deaths = 0, runDeaths = 0, hitbox = false, toast = "", toastT = 0, tick = 0;
   const vars = { gravity: null, jump: null };
   const P = { x: 30, y: 100, vx: 0, vy: 0, w: 6, h: 10, on: false, face: 1, anim: 0 };
@@ -132,15 +132,15 @@
       "Erlaubt: Spalte " + BAU_C[0] + "-" + BAU_C[1] + ", Zeile " + BAU_R[0] + "-" + BAU_R[1] + ".\n" +
       "Welche Spalte wo ist? debug raster on\nWie weit du springen kannst? Ausprobieren. So lernt man.",
     "lektion4.txt": () => !secret ? locked() :
-      "LEKTION 4: DEBUGGING\n--------------------\nIn der Kollisionsebene hat jemand Koordinaten vergessen.\nUnsichtbar. Für dich: debug hitbox on",
+      "LEKTION 4: DEBUGGING\n--------------------\nIn der Kollisionsebene hat jemand Koordinaten vergessen.\nUnsichtbar. Für dich: debug hitbox on\nDie brauchst du für die Abgabe.",
     "pruefung.txt": () => !secret ? locked() :
-      "ABSCHLUSSPRÜFUNG\n----------------\nVon links bis zur Flagge, ohne zu sterben.\nGezählt wird ab dem letzten reload.\nWer stirbt, muss nachsitzen.",
+      "ABSCHLUSSPRÜFUNG\n----------------\n1. Von links bis zur Flagge, ohne zu sterben.\n   Gezählt wird ab dem letzten reload. Wer stirbt, muss nachsitzen.\n2. Abgabe: Wohin geht's als Nächstes? Koordinaten abgeben mit\n   abgabe <breite> <länge>\n   Ohne Abgabe kein Zeugnis.",
     "physics.cfg": () => "gravity = ########   # kaputt\njump    = ########   # kaputt\n\n# verschlüsselt: AES-256-GCM, PBKDF2-SHA256, " + PAYLOAD.iter + " Runden.\n# Brute Force kannst du knicken. Die KI übrigens auch.",
     "zeugnis.txt": () => "Gibt's erst nach der Prüfung.",
   };
 
   const CMDS = {
-    help: () => print("help            diese Hilfe\nls              Dateien\ncat <datei>     Datei anzeigen\nset <var> <wert>\nget <var>\nreload          Build neu laden\nbau / abriss / plan   (ab Lektion 3)\ndebug <option>  Debug-Optionen (siehe: debug)\nwhoami          wer bin ich, wer ist admin\nclear           Konsole leeren\nexit            zurück ins Spiel (oder ESC)\n\nCopy-Paste ist deaktiviert. Tippen, Kevin."),
+    help: () => print("help            diese Hilfe\nls              Dateien\ncat <datei>     Datei anzeigen\nset <var> <wert>\nget <var>\nreload          Build neu laden\nbau / abriss / plan   (ab Lektion 3)\nabgabe <breite> <länge>   (nach der Prüfung)\ndebug <option>  Debug-Optionen (siehe: debug)\nwhoami          wer bin ich, wer ist admin\nclear           Konsole leeren\nexit            zurück ins Spiel (oder ESC)\n\nCopy-Paste ist deaktiviert. Tippen, Kevin."),
     ls: () => print(Object.keys(FILES).join("    ")),
     cat: (a) => { const f = FILES[a[0]]; f ? print(f()) : print("cat: " + (a[0] || "") + ": Datei nicht gefunden", "err"); },
     set: (a) => {
@@ -187,6 +187,16 @@
       const i = built.findIndex(([x, y]) => x === c && y === r);
       if (i < 0) return print("abriss: da steht nichts.", "err");
       built.splice(i, 1); buildLevel(); print("Abgerissen. (" + built.length + "/" + BUDGET + ")");
+    },
+    abgabe: (a) => {
+      if (!secret) return print("abgabe: Erst Lektion 2.", "err");
+      if (!passed) return print("abgabe: Erst die Prüfung bestehen. Siehe pruefung.txt.", "err");
+      const want = (secret.koordinaten.match(/\d+[.,]\d+/g) || []).map((x) => parseFloat(x.replace(",", ".")));
+      const got = (a.join(" ").match(/\d+[.,]\d+/g) || []).map((x) => parseFloat(x.replace(",", ".")));
+      const ok = want.length === 2 && got.length === 2 && want.every((w, i) => Math.abs(w - got[i]) < 0.0002);
+      if (!ok) return print("Falsch. Wo hat jemand Koordinaten vergessen? Lektion 4.", "err");
+      print("Abgabe angenommen. Zeugnis wird gedruckt ...", "ok");
+      setTimeout(() => { closeCon(); state = "credits"; creditsT = 0; }, 900);
     },
     plan: () => print(built.length ? built.map(([c, r]) => "Spalte " + c + ", Zeile " + r).join("\n") + "\n(" + built.length + "/" + BUDGET + ")" : "Noch nichts gebaut."),
     sudo: () => print("kevin ist nicht in der sudoers-Datei. Dieser Vorfall wird gemeldet.", "err"),
@@ -248,7 +258,7 @@
     if (hit(P, FLAG)) {
       if (!secret) { say("Nicht signiert."); respawn(); }
       else if (runDeaths > 0) { say("Nachsitzen! " + runDeaths + "x gestorben. Prüfung nur ohne Tod (reload).", 240); respawn(); }
-      else { state = "credits"; creditsT = 0; }
+      else { passed = true; say("Prüfung bestanden! Letzte Aufgabe: abgabe in der Konsole.", 420); respawn(); }
     }
   }
 
@@ -327,7 +337,7 @@
       ["Bemerkung: Kann ohne KI immerhin springen.", "#9fb7c9", 7], ["Bitte weiter üben.", "#9fb7c9", 7], ["", "", 8],
       ["ZIFFER 1:  " + secret.ziffer, "#ffd23c", 14], ["", "", 8],
       [secret.naechster_halt, "#e8f5e9", 7], ["", "", 8],
-      ["Wohin? Lektion 4 nicht vergessen.", "#9fb7c9", 7], ["", "", 8], ["ENTER = zurueck", "#6e8499", 7],
+      ["Ziel: " + secret.koordinaten, "#9fb7c9", 7], ["", "", 8], ["ENTER = zurueck", "#6e8499", 7],
     ];
     const total = lines.reduce((a, l) => a + l[2] + 5, 0);
     let y = Math.max(Math.min(12, H - total - 6), H - creditsT * 0.5);
