@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KEVIN.EXE // NFC</title>
+<style>
+  html, body { margin: 0; min-height: 100%; background: radial-gradient(ellipse at top, #13202b, #0b0d12 70%) fixed; color: #9fe8a8; font-family: Menlo, ui-monospace, monospace; }
+  main { max-width: 520px; margin: 0 auto; padding: 26px 22px 48px; font-size: 16px; line-height: 1.55; }
+  .bar { display: flex; gap: 6px; align-items: center; margin-bottom: 18px; color: #5c7a62; font-size: 12px; }
+  .bar i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .l { min-height: 1.55em; white-space: pre-wrap; }
+  .w { color: #e8f5e9; } .y { color: #ffd23c; } .err { color: #ff7b7b; } .dim { color: #5c7a62; } .ok { color: #7dffa0; }
+  .big { font-size: 24px; font-weight: 700; color: #7dffa0; }
+  form { margin-top: 16px; display: none; }
+  input { width: 100%; box-sizing: border-box; background: #0e1420; border: 1px solid #2f6b3a; border-radius: 8px; color: #e8f5e9; font: inherit; font-size: 18px; padding: 12px 14px; outline: none; }
+  input:focus { border-color: #7dffa0; }
+  button, a.btn { display: block; text-align: center; text-decoration: none; margin-top: 12px; background: #1f3a26; color: #c8ffd0; border: 1px solid #2f6b3a; border-radius: 8px; padding: 13px 16px; font: inherit; width: 100%; box-sizing: border-box; }
+  #msg { margin-top: 12px; min-height: 1.5em; }
+  #res { display: none; }
+  .card { background: #0e1420; border: 1px solid #2f6b3a; border-radius: 10px; padding: 16px; margin: 14px 0; }
+  .w3 { background: #fff; color: #111; font-weight: 700; font-size: 20px; border-radius: 8px; padding: 12px; text-align: center; margin: 12px 0; }
+  .w3 span { color: #e11f26; }
+  ol { padding-left: 22px; margin: 8px 0; color: #e8f5e9; } li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><i style="background:#ff5f56"></i><i style="background:#ffbd2e"></i><i style="background:#27c93f"></i>&nbsp; kevin@build-24.12 // nfc</div>
+  <div id="lock">
+    <div class="l">&gt; NFC-Chip erkannt.</div>
+    <div class="l err">&gt; Status: GESPERRT</div>
+    <div class="l">&nbsp;</div>
+    <div class="l w">Dieser Chip hilft dir bei Station 2.</div>
+    <div class="l w">Aber nur, wenn du schon so weit bist.</div>
+    <div class="l">&nbsp;</div>
+    <div class="l y">Gib die drei Wörter ein, die du gefunden hast:</div>
+    <form id="f" style="display:block" autocomplete="off">
+      <input id="in" placeholder="wort.wort.wort" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <button type="submit">Entsperren</button>
+    </form>
+    <div id="msg" class="l"></div>
+    <div class="l dim" style="margin-top:22px">Keine drei Wörter? Dann bist du zu früh.<br>Erst das Spiel. Am Laptop. Ohne KI.</div>
+  </div>
+  <div id="res">
+    <div class="l ok">&gt; Entsperrt.</div>
+    <div class="l">&nbsp;</div>
+    <div class="big">Drei Wörter. Ein Ort.</div>
+    <div class="l w" style="margin-top:8px">Keine Panik, das ist keine Geheimsprache.</div>
+    <div class="card">
+      <div class="w">Die App <b class="y">what3words</b> hat die ganze Welt in 3&times;3-Meter-Quadrate aufgeteilt. Jedes Quadrat hat drei Wörter als Adresse.</div>
+      <div class="w3"><span>///</span><span id="ww" style="color:#111"></span></div>
+      <ol>
+        <li>Unten auf den Knopf tippen (oder die App laden)</li>
+        <li>Die drei Wörter zeigen dir den Punkt auf der Karte</li>
+        <li>Navigation starten und hinfahren</li>
+      </ol>
+    </div>
+    <a class="btn" id="go" href="#" target="_blank" rel="noopener">Auf der Karte öffnen</a>
+    <div class="l w" style="margin-top:20px">Dort angekommen: Frag nach <span class="y">Thomas</span>.</div>
+    <div class="l dim" style="margin-top:18px">&gt; Siehst du, ganz ohne KI. Fast.</div>
+  </div>
+</main>
+<script src="hint.js?v=mxkuvtkr"></script>
+<script>
+(() => {
+  const norm = (s) => String(s).toLowerCase().replace(/\/+/g, " ").replace(/[^a-zäöüß]+/g, ".").replace(/^\.+|\.+$/g, "");
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const SNARK = ["Falsch. Und nein, die KI weiß es auch nicht.", "Nope. Hast du in den Käse geschaut?", "Immer noch falsch. Drei Wörter, Kevin. Drei.", "Tipp: Die Wörter standen auf dem Zettel. Im Käse. Bei Mama."];
+  let tries = 0;
+  async function open(words) {
+    const H = window.HINT;
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(words), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(H.salt), iterations: H.iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(H.iv) }, key, b64(H.data));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+  function show(h) {
+    document.getElementById("lock").style.display = "none";
+    document.getElementById("res").style.display = "block";
+    document.getElementById("ww").textContent = h.w3w;
+    document.getElementById("go").href = "https://what3words.com/" + h.w3w;
+  }
+  const saved = localStorage.getItem("kx_nfc");
+  if (saved) open(saved).then(show).catch(() => localStorage.removeItem("kx_nfc"));
+  document.getElementById("f").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById("msg"), w = norm(document.getElementById("in").value);
+    if (!w) return;
+    msg.className = "l dim"; msg.textContent = "> prüfe ...";
+    try { const h = await open(w); localStorage.setItem("kx_nfc", w); show(h); }
+    catch (err) { msg.className = "l err"; msg.textContent = "> " + SNARK[Math.min(tries++, SNARK.length - 1)]; }
+  });
+})();
+</script>
+</body>
+</html>
