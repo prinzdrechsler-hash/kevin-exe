@@ -113,6 +113,20 @@
   function closeCon() { conOpen = false; con.classList.remove("open"); inp.blur(); }
 
   const locked = () => "Gesperrt. Erst Lektion 2 bestehen.";
+  const read = new Set();   // gelesene Lektionen
+  // Reihenfolge: lektionN braucht lektion(N-1) gelesen, ab 3 zusaetzlich Lektion 2 bestanden
+  function gate(name) {
+    const m = name.match(/^lektion(\d)\.txt$/);
+    if (m) {
+      const n = +m[1];
+      if (n > 1 && !read.has(n - 1)) return "Gesperrt. Erst lektion" + (n - 1) + ".txt lesen. Schön der Reihe nach, Kevin.";
+      if (n > 2 && !secret) return "Gesperrt. Erst Lektion 2 bestehen.";
+      read.add(n);
+    }
+    if (name === "pruefung.txt" && !read.has(4)) return "Gesperrt. Erst lektion4.txt lesen.";
+    return null;
+  }
+  const need = (n, cmd) => (read.has(n) ? null : cmd + ": Erst lektion" + n + ".txt lesen.");
   const FILES = {
     "lektion1.txt": () => "LEKTION 1: DATEIEN LESEN\nBestanden. Du hast die Konsole selbst gefunden.\nDie KI war dabei keine Hilfe. Merk dir das Gefühl.",
     "lektion2.txt": () =>
@@ -142,8 +156,13 @@
   const CMDS = {
     help: () => print("help            diese Hilfe\nls              Dateien\ncat <datei>     Datei anzeigen\nset <var> <wert>\nget <var>\nreload          Build neu laden\nbau / abriss / plan   (ab Lektion 3)\nabgabe <breite> <länge>   (nach der Prüfung)\ndebug <option>  Debug-Optionen (siehe: debug)\nwhoami          wer bin ich, wer ist admin\nclear           Konsole leeren\nexit            zurück ins Spiel (oder ESC)\n\nCopy-Paste ist deaktiviert. Tippen, Kevin."),
     ls: () => print(Object.keys(FILES).join("    ")),
-    cat: (a) => { const f = FILES[a[0]]; f ? print(f()) : print("cat: " + (a[0] || "") + ": Datei nicht gefunden", "err"); },
+    cat: (a) => {
+      const f = FILES[a[0]];
+      if (!f) return print("cat: " + (a[0] || "") + ": Datei nicht gefunden", "err");
+      const g = gate(a[0]); g ? print(g, "err") : print(f());
+    },
     set: (a) => {
+      if (need(2, "set")) return print(need(2, "set"), "err");
       const k = a[0], v = (a[1] || "").replace(/\D/g, "");
       if (!(k in vars)) return print("set: unbekannte Variable '" + (k || "") + "'", "err");
       if (v.length !== 8) return print("set: " + k + " erwartet 8 Ziffern (TTMMJJJJ)", "err");
@@ -152,6 +171,8 @@
     get: (a) => { const k = a[0]; k in vars ? print(k + " = " + (vars[k] || "(leer)")) : print("get: unbekannte Variable", "err"); },
     debug: (a) => {
       if (!a[0]) return print("debug hitbox on|off   Kollisionsboxen anzeigen\ndebug raster on|off   Spalten und Zeilen anzeigen\ndebug fps             Bildrate anzeigen");
+      if (a[0] === "raster" && need(3, "debug raster")) return print(need(3, "debug raster"), "err");
+      if (a[0] === "hitbox" && need(4, "debug hitbox")) return print(need(4, "debug hitbox"), "err");
       if (a[0] === "raster") { raster = a[1] !== "off"; return print("raster = " + (raster ? "on" : "off")); }
       if (a[0] === "hitbox") { hitbox = a[1] !== "off"; return print("hitbox = " + (hitbox ? "on" : "off")); }
       if (a[0] === "fps") { showFps = !showFps; return print("fps = " + (showFps ? "on" : "off")); }
@@ -175,6 +196,7 @@
     whoami: () => print("kevin (schüler)\nadmin: max (lehrer)"),
     bau: (a) => {
       if (!secret) return print("bau: gesperrt. Erst Lektion 2.", "err");
+      if (need(3, "bau")) return print(need(3, "bau"), "err");
       const c = parseInt(a[0], 10), r = parseInt(a[1], 10);
       if (isNaN(c) || isNaN(r)) return print("bau: Syntax ist 'bau <spalte> <zeile>'. Steht in lektion3.txt.", "err");
       if (c < BAU_C[0] || c > BAU_C[1] || r < BAU_R[0] || r > BAU_R[1]) return print("bau: nur Spalte " + BAU_C[0] + "-" + BAU_C[1] + " und Zeile " + BAU_R[0] + "-" + BAU_R[1] + ".", "err");
@@ -190,6 +212,7 @@
     },
     abgabe: (a) => {
       if (!secret) return print("abgabe: Erst Lektion 2.", "err");
+      if (need(4, "abgabe")) return print(need(4, "abgabe"), "err");
       if (!passed) return print("abgabe: Erst die Prüfung bestehen. Siehe pruefung.txt.", "err");
       const want = (secret.koordinaten.match(/\d+[.,]\d+/g) || []).map((x) => parseFloat(x.replace(",", ".")));
       const got = (a.join(" ").match(/\d+[.,]\d+/g) || []).map((x) => parseFloat(x.replace(",", ".")));
