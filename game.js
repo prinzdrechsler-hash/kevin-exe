@@ -31,9 +31,7 @@
     [[8, 14], [9, 14], [9, 13], [48, 14], [52, 14], [52, 13], [53, 14]].forEach(([c, r]) => solids.push({ x: c * T, y: r * T, w: T, h: T, kind: "brick" }));
     // Waende links/rechts
     solids.push({ x: -T, y: -200, w: T, h: 400, kind: "wall" }, { x: LW, y: -200, w: T, h: 400, kind: "wall" });
-    if (secret) {
-      secret.bridge.forEach(([c, r, w]) => { for (let i = 0; i < w; i++) solids.push({ x: (c + i) * T, y: r * T, w: T, h: 3, kind: "plat" }); });
-    }
+    if (secret) built.forEach(([c, r]) => solids.push({ x: c * T, y: r * T, w: T, h: 3, kind: "plat" }));
   }
   const FLAG = { x: 60 * T, y: (GROUND_ROW - 2) * T, w: T, h: 2 * T };
 
@@ -57,6 +55,9 @@
   // ---------- Zustand ----------
   let secret = null;
   let state = "title";
+  const built = [];            // selbst gebaute Bauteile [spalte, zeile]
+  const BUDGET = 4, BAU_C = [21, 41], BAU_R = [6, 14];
+  let raster = false;
   let deaths = 0, runDeaths = 0, hitbox = false, toast = "", toastT = 0, tick = 0;
   const vars = { gravity: null, jump: null };
   const P = { x: 30, y: 100, vx: 0, vy: 0, w: 6, h: 10, on: false, face: 1, anim: 0 };
@@ -65,16 +66,21 @@
   function say(t, n = 180) { toast = t; toastT = n; }
   // gestufte Hinweise, je oefter Kevin in die Luecke faellt
   const HINTS = [
-    [1, ["Die Luecke ist zu breit. Die Physik ist kaputt."]],
-    [3, ["CRASH-LOG: physics.cfg ist beschaedigt.", "Reparieren geht nur ueber die Debug-Konsole."]],
-    [5, ["Debug-Konsole: Taste [T]"]],
-    [8, ["Der Grafiker hat sich die Tastenkombi notiert.", "Er legt alles im Ordner assets/ ab."]],
-    [12, ["Datei: assets/sprites.png", "(einfach hinten an die Adresse haengen)"]],
+    [1, ["Die Lücke ist zu breit.", "Und nein, keine KI baut dir eine Brücke."]],
+    [3, ["Lehrer: physics.cfg ist kaputt.", "Repariert wird in der Debug-Konsole. Selbst, Kevin."]],
+    [5, ["Die Konsole? Drück mal [T]."]],
+    [8, ["Ein echter Entwickler liest seine eigenen Dateien.", "Der Grafiker legt alles im Ordner assets/ ab."]],
+    [12, ["Okay, ich helf dir. So wie die KI es tun würde:", "assets/sprites.png hinten an die Adresse hängen."]],
+  ];
+  const ROASTS = [
+    "Frag doch ChatGPT, wie man springt.", "Copilot hätte das auch nicht geschafft.", "Kein Prompt hilft dir hier.",
+    "Hast du die Brücke etwa vibe-gecodet?", "Tab drücken und hoffen klappt hier nicht.", "Stack Overflow ist heute zu.",
+    "Die KI sagt: Du bist gestorben.", "Vielleicht mal selbst nachdenken?",
   ];
   let hint = null;
   function updateHint() { for (const [n, l] of HINTS) if (deaths >= n) hint = l; }
   buildLevel(); respawn();
-  if (location.hostname === "localhost") window.__kx = { P, info: () => ({ state, deaths, runDeaths, unlocked: !!secret }) };
+  if (location.hostname === "localhost") window.__kx = { P, built, rebuild: () => buildLevel(), info: () => ({ state, deaths, runDeaths, unlocked: !!secret }) };
 
   // ---------- Eingabe ----------
   const keys = {};
@@ -84,9 +90,9 @@
   addEventListener("keydown", async (e) => {
     if (conOpen) { if (e.key === "Escape") closeCon(); return; }
     keys[e.key] = true;
-    if (e.key === "t" || e.key === "T") { if (state === "play") say("Konsole im Release gesperrt. Nur per Tastenkombi.", 240); return; }
+    if (e.key === "t" || e.key === "T") { if (state === "play") say("Gesperrt. Die Tastenkombi hat der Grafiker.", 240); return; }
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
-    if (state === "title" && e.key === "Enter") { state = "play"; say("physics.cfg: CORRUPT", 240); }
+    if (state === "title" && e.key === "Enter") { state = "play"; say("Lektion 1: Komm über die Lücke. Ohne KI.", 240); }
     if (state === "credits" && e.key === "Enter") { state = "play"; respawn(); }
     buf.push(e.key.length === 1 ? e.key.toLowerCase() : e.key);
     if (buf.length > 8) buf.shift();
@@ -101,26 +107,40 @@
   function print(t, cls) { const d = document.createElement("div"); if (cls) d.className = cls; d.textContent = t; out.appendChild(d); out.scrollTop = out.scrollHeight; }
   function openCon() {
     conOpen = true; con.classList.add("open"); Object.keys(keys).forEach((k) => (keys[k] = false));
-    if (firstOpen) { firstOpen = false; print("KEVIN.EXE debug console (dev build)", "ok"); print("Wer hat dir den Shortcut verraten? Egal. Tipp 'help', fang mit 'ls' an.", "dim"); }
+    if (firstOpen) { firstOpen = false; print("KEVIN.EXE debug console (dev build)", "ok"); print("Lektion 1 bestanden: Konsole gefunden. Ganz ohne KI. Stolz auf dich.", "ok"); print("Weiter mit 'help' und 'ls'.", "dim"); }
     setTimeout(() => inp.focus(), 0);
   }
   function closeCon() { conOpen = false; con.classList.remove("open"); inp.blur(); }
 
+  const locked = () => "Gesperrt. Erst Lektion 2 bestehen.";
   const FILES = {
-    "patchnotes.txt": () =>
-      "KEVIN.EXE – Patch 24.12\n-----------------------\n" +
-      "[!] physics.cfg ist beim Merge kaputtgegangen.\n" +
-      "    Die Engine braucht zwei Werte, beide im Format TTMMJJJJ:\n\n" +
-      "    gravity = " + PAYLOAD.gravityFrage + "\n" +
-      "    jump    = " + PAYLOAD.jumpFrage + "\n\n" +
-      "[i] Falsche Werte -> Checksumme passt nicht -> Build wird abgelehnt.",
-    "physics.cfg": () => "gravity = ########   # corrupt\njump    = ########   # corrupt\n\n# signiert: AES-256-GCM, Schluessel via PBKDF2-SHA256, " + PAYLOAD.iter + " Iterationen.\n# (Brute Force kannst du knicken.)",
-    "todo.txt": () => "TODO vor Release\n[x] Dev-Shortcut aus den Assets entfernen      <- aehm.\n[ ] Koordinaten aus dem Collision-Layer loeschen!!\n[ ] Credits nur zeigen, wenn seit dem letzten reload niemand gestorben ist.",
-    "credits.txt": () => "Zugriff verweigert. Credits gibt's nur im Spiel.",
+    "lektion1.txt": () => "LEKTION 1: DATEIEN LESEN\nBestanden. Du hast die Konsole selbst gefunden.\nDie KI war dabei keine Hilfe. Merk dir das Gefühl.",
+    "lektion2.txt": () =>
+      "LEKTION 2: VARIABLEN\n--------------------\n" +
+      "physics.cfg ist kaputt. Die Engine braucht zwei Werte, Format TTMMJJJJ:\n\n" +
+      "  gravity = " + PAYLOAD.gravityFrage + "\n" +
+      "  jump    = " + PAYLOAD.jumpFrage + "\n\n" +
+      "Die KI kennt deine Familie nicht. Du hoffentlich schon.\n" +
+      "Setzen mit: set <variable> <wert>   danach: reload",
+    "lektion3.txt": () => !secret ? locked() :
+      "LEKTION 3: SELBST BAUEN\n-----------------------\n" +
+      "Die Brücke baut dir keiner. Auch keine KI.\n\n" +
+      "  bau <spalte> <zeile>      ein Bauteil setzen\n" +
+      "  abriss <spalte> <zeile>   ein Bauteil entfernen\n" +
+      "  plan                      zeigt deine Bauteile\n\n" +
+      "Budget: " + BUDGET + " Bauteile. Mehr gibt's nicht.\n" +
+      "Erlaubt: Spalte " + BAU_C[0] + "-" + BAU_C[1] + ", Zeile " + BAU_R[0] + "-" + BAU_R[1] + ".\n" +
+      "Welche Spalte wo ist? debug raster on\nWie weit du springen kannst? Ausprobieren. So lernt man.",
+    "lektion4.txt": () => !secret ? locked() :
+      "LEKTION 4: DEBUGGING\n--------------------\nIn der Kollisionsebene hat jemand Koordinaten vergessen.\nUnsichtbar. Für dich: debug hitbox on",
+    "pruefung.txt": () => !secret ? locked() :
+      "ABSCHLUSSPRÜFUNG\n----------------\nVon links bis zur Flagge, ohne zu sterben.\nGezählt wird ab dem letzten reload.\nWer stirbt, muss nachsitzen.",
+    "physics.cfg": () => "gravity = ########   # kaputt\njump    = ########   # kaputt\n\n# verschlüsselt: AES-256-GCM, PBKDF2-SHA256, " + PAYLOAD.iter + " Runden.\n# Brute Force kannst du knicken. Die KI übrigens auch.",
+    "zeugnis.txt": () => "Gibt's erst nach der Prüfung.",
   };
 
   const CMDS = {
-    help: () => print("help            diese Hilfe\nls              Dateien\ncat <datei>     Datei anzeigen\nset <var> <wert>\nget <var>\nreload          Build neu laden\ndebug <option>  Debug-Optionen (siehe: debug)\nwhoami          wer bin ich, wer ist admin\nclear           Konsole leeren\nexit            zurueck ins Spiel (oder ESC)"),
+    help: () => print("help            diese Hilfe\nls              Dateien\ncat <datei>     Datei anzeigen\nset <var> <wert>\nget <var>\nreload          Build neu laden\nbau / abriss / plan   (ab Lektion 3)\ndebug <option>  Debug-Optionen (siehe: debug)\nwhoami          wer bin ich, wer ist admin\nclear           Konsole leeren\nexit            zurück ins Spiel (oder ESC)\n\nCopy-Paste ist deaktiviert. Tippen, Kevin."),
     ls: () => print(Object.keys(FILES).join("    ")),
     cat: (a) => { const f = FILES[a[0]]; f ? print(f()) : print("cat: " + (a[0] || "") + ": Datei nicht gefunden", "err"); },
     set: (a) => {
@@ -131,7 +151,8 @@
     },
     get: (a) => { const k = a[0]; k in vars ? print(k + " = " + (vars[k] || "(leer)")) : print("get: unbekannte Variable", "err"); },
     debug: (a) => {
-      if (!a[0]) return print("debug hitbox on|off   Kollisionsboxen anzeigen\ndebug fps             Bildrate anzeigen");
+      if (!a[0]) return print("debug hitbox on|off   Kollisionsboxen anzeigen\ndebug raster on|off   Spalten und Zeilen anzeigen\ndebug fps             Bildrate anzeigen");
+      if (a[0] === "raster") { raster = a[1] !== "off"; return print("raster = " + (raster ? "on" : "off")); }
       if (a[0] === "hitbox") { hitbox = a[1] !== "off"; return print("hitbox = " + (hitbox ? "on" : "off")); }
       if (a[0] === "fps") { showFps = !showFps; return print("fps = " + (showFps ? "on" : "off")); }
       print("debug: unbekannte Option", "err");
@@ -142,8 +163,8 @@
       try {
         const s = await unlock(vars.gravity + ":" + vars.jump);
         secret = s; buildLevel(); buildGhost(); runDeaths = 0; respawn();
-        print("Checksumme OK. physics.cfg repariert. Build 24.12 signiert.", "ok");
-        print("Hinweis: Credits nur ohne Tod seit diesem reload. Und lies mal todo.txt.", "dim");
+        print("Checksumme OK. Lektion 2 bestanden. Siehst du, geht doch ohne KI.", "ok");
+        print("Aber die Lücke ist immer noch da. Weiter mit lektion3.txt.", "dim");
       } catch (e) {
         print("CHECKSUM MISMATCH. Build abgelehnt.", "err");
         if (++fails >= 2) print("Tipp: Datum ohne Punkte, z. B. 24.12.1990 -> 24121990. Wer der Admin ist, verraet 'whoami'.", "dim");
@@ -151,11 +172,30 @@
     },
     clear: () => { out.textContent = ""; },
     exit: () => closeCon(),
-    whoami: () => print("kevin (gast)\nadmin: max"),
+    whoami: () => print("kevin (schüler)\nadmin: max (lehrer)"),
+    bau: (a) => {
+      if (!secret) return print("bau: gesperrt. Erst Lektion 2.", "err");
+      const c = parseInt(a[0], 10), r = parseInt(a[1], 10);
+      if (isNaN(c) || isNaN(r)) return print("bau: Syntax ist 'bau <spalte> <zeile>'. Steht in lektion3.txt.", "err");
+      if (c < BAU_C[0] || c > BAU_C[1] || r < BAU_R[0] || r > BAU_R[1]) return print("bau: nur Spalte " + BAU_C[0] + "-" + BAU_C[1] + " und Zeile " + BAU_R[0] + "-" + BAU_R[1] + ".", "err");
+      if (built.some(([x, y]) => x === c && y === r)) return print("bau: da steht schon was.", "err");
+      if (built.length >= BUDGET) return print("bau: Budget aufgebraucht (" + BUDGET + "). Erst was abreißen. Gutes Design spart.", "err");
+      built.push([c, r]); buildLevel(); print("Bauteil gesetzt: Spalte " + c + ", Zeile " + r + "  (" + built.length + "/" + BUDGET + ")");
+    },
+    abriss: (a) => {
+      const c = parseInt(a[0], 10), r = parseInt(a[1], 10);
+      const i = built.findIndex(([x, y]) => x === c && y === r);
+      if (i < 0) return print("abriss: da steht nichts.", "err");
+      built.splice(i, 1); buildLevel(); print("Abgerissen. (" + built.length + "/" + BUDGET + ")");
+    },
+    plan: () => print(built.length ? built.map(([c, r]) => "Spalte " + c + ", Zeile " + r).join("\n") + "\n(" + built.length + "/" + BUDGET + ")" : "Noch nichts gebaut."),
     sudo: () => print("kevin ist nicht in der sudoers-Datei. Dieser Vorfall wird gemeldet.", "err"),
     noclip: () => print("Nicht in diesem Build. Netter Versuch.", "err"),
     god: () => print("Gott spielt hier nicht mit.", "err"),
   };
+  const PASTE = ["Copy-Paste erkannt. Hat dir das wieder die KI gegeben? Tipp es selbst.", "Schon wieder? Tippen, Kevin. T-I-P-P-E-N.", "Copy-Paste bleibt aus. Deine Finger funktionieren noch."];
+  let pastes = 0;
+  ["paste", "drop"].forEach((ev) => inp.addEventListener(ev, (e) => { e.preventDefault(); print(PASTE[Math.min(pastes++, PASTE.length - 1)], "err"); }));
   inp.addEventListener("keydown", async (e) => {
     if (e.key === "ArrowUp") { if (hi > 0) inp.value = hist[--hi]; e.preventDefault(); return; }
     if (e.key === "ArrowDown") { inp.value = hi < hist.length - 1 ? hist[++hi] : ((hi = hist.length), ""); e.preventDefault(); return; }
@@ -202,12 +242,12 @@
     P.anim = P.vx && P.on ? P.anim + 1 : 0;
     if (P.y > H + 20) {
       deaths++; if (secret) runDeaths++;
-      if (secret) say("Tod #" + deaths, 150); else if (firstOpen) updateHint();
+      if (secret) say(ROASTS[deaths % ROASTS.length], 150); else if (firstOpen) updateHint();
       respawn();
     }
     if (hit(P, FLAG)) {
-      if (!secret) { say("Build nicht signiert."); respawn(); }
-      else if (runDeaths > 0) { say(runDeaths + " Tode seit reload. Credits nur ohne Tod.", 240); respawn(); }
+      if (!secret) { say("Nicht signiert."); respawn(); }
+      else if (runDeaths > 0) { say("Nachsitzen! " + runDeaths + "x gestorben. Prüfung nur ohne Tod (reload).", 240); respawn(); }
       else { state = "credits"; creditsT = 0; }
     }
   }
@@ -243,6 +283,13 @@
     sprite(70, 0, T, 20, FLAG.x, FLAG.y);
     const fr = !P.on ? 3 : P.vx ? 1 + (Math.floor(P.anim / 6) % 2) : 0;
     sprite(fr * 8, 0, 8, 10, Math.round(P.x) - 1, Math.round(P.y), P.face < 0);
+    if (raster) {
+      ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,.12)";
+      for (let c = 18; c <= 44; c++) { ctx.beginPath(); ctx.moveTo(c * T + 0.5, 50); ctx.lineTo(c * T + 0.5, H); ctx.stroke(); }
+      for (let r = 5; r <= 17; r++) { ctx.beginPath(); ctx.moveTo(18 * T, r * T + 0.5); ctx.lineTo(45 * T, r * T + 0.5); ctx.stroke(); }
+      for (let c = 18; c <= 44; c++) txt(String(c), c * T + 5, 52, c >= BAU_C[0] && c <= BAU_C[1] ? "#ffd23c" : "#6e8499", 6, "center");
+      for (let r = BAU_R[0]; r <= 17; r++) txt(String(r), Math.max(cx + 2, 18 * T - 9), r * T + 2, r <= BAU_R[1] ? "#ffd23c" : "#6e8499", 6, "left");
+    }
     if (hitbox) {
       ctx.lineWidth = 1;
       ctx.strokeStyle = "#3cff6e"; for (const s of solids) ctx.strokeRect(s.x + 0.5, s.y + 0.5, s.w - 1, s.h - 1);
@@ -252,9 +299,9 @@
     }
     ctx.restore();
     // HUD
-    txt("DEATHS " + deaths, 4, 4, "#ffd6d6");
+    txt("TODE " + deaths, 4, 4, "#ffd6d6");
     if (!secret && Math.floor(tick / 30) % 2) txt("physics.cfg: CORRUPT", W - 4, 4, "#ff7b7b", 8, "right");
-    if (secret) txt("BUILD 24.12 SIGNED", W - 4, 4, "#7dffa0", 8, "right");
+    if (secret) txt("BAUTEILE " + built.length + "/" + BUDGET, W - 4, 4, "#7dffa0", 8, "right");
     if (hint && !secret && firstOpen && toastT <= 0) {
       ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(0, 16, W, 6 + hint.length * 11);
       hint.forEach((l, i) => txt(l, W / 2, 19 + i * 11, i ? "#c9d6e2" : "#ffd23c", 8, "center"));
@@ -263,20 +310,24 @@
     if (showFps) txt(fps + " fps", 4, 14, "#9fe8a8");
   }
   function drawTitle() {
-    txt("KEVIN.EXE", W / 2, 50, "#7dffa0", 20, "center");
-    txt("build 24.12 (release)", W / 2, 76, "#9fb7c9", 8, "center");
-    if (Math.floor(tick / 30) % 2) txt("ENTER druecken", W / 2, 110, "#fff", 8, "center");
+    txt("KEVIN.EXE", W / 2, 28, "#7dffa0", 20, "center");
+    txt("Programmieren ohne KI – eine Lernstunde", W / 2, 54, "#9fb7c9", 8, "center");
+    txt("Copilot: deaktiviert", W / 2, 76, "#ff7b7b", 8, "center");
+    txt("ChatGPT: deaktiviert", W / 2, 87, "#ff7b7b", 8, "center");
+    txt("Gehirn: bitte einschalten", W / 2, 98, "#ffd23c", 8, "center");
+    if (Math.floor(tick / 30) % 2) txt("ENTER drücken", W / 2, 124, "#fff", 8, "center");
     txt("Pfeiltasten / WASD   Springen: Pfeil hoch oder Leertaste", W / 2, 160, "#6e8499", 6, "center");
   }
   function drawCredits() {
     creditsT++;
     const lines = [
-      ["KEVIN.EXE", "#7dffa0", 14], ["", "", 8],
-      ["Programmierung ...... Max", "#e8f5e9", 8], ["Leveldesign ......... Max", "#e8f5e9", 8], ["QA .................. Kevin", "#e8f5e9", 8],
-      ["", "", 8], ["Ohne Tod geschafft. Respekt.", "#9fb7c9", 8], ["", "", 8],
+      ["ZEUGNIS", "#7dffa0", 14], ["", "", 4],
+      ["Fach ........ Programmieren ohne KI", "#e8f5e9", 8], ["Schüler ..... Kevin", "#e8f5e9", 8], ["Lehrer ...... Max", "#e8f5e9", 8],
+      ["Note ........ ausreichend", "#e8f5e9", 8], ["", "", 4],
+      ["Bemerkung: Kann ohne KI immerhin springen.", "#9fb7c9", 7], ["Bitte weiter üben.", "#9fb7c9", 7], ["", "", 8],
       ["ZIFFER 1:  " + secret.ziffer, "#ffd23c", 14], ["", "", 8],
       [secret.naechster_halt, "#e8f5e9", 7], ["", "", 8],
-      ["Wohin? Steht im Collision-Layer.", "#9fb7c9", 7], ["", "", 8], ["ENTER = zurueck", "#6e8499", 7],
+      ["Wohin? Lektion 4 nicht vergessen.", "#9fb7c9", 7], ["", "", 8], ["ENTER = zurueck", "#6e8499", 7],
     ];
     const total = lines.reduce((a, l) => a + l[2] + 5, 0);
     let y = Math.max(Math.min(12, H - total - 6), H - creditsT * 0.5);
