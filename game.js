@@ -61,8 +61,8 @@
   // Intro-Story zum Durchklicken
   const STORY = [
     ["Lieber Kevin,", "", "frohe Weihnachten von deinem kleinen Bruder."],
-    ["Die letzten Jahre hast du dich durch Beton,", "Bauschaum und Eis gekämpft.", "", "Hammer, Meißel, Geschenk. Fertig."],
-    ["Dieses Jahr reicht Muskelkraft nicht.", "", "Dieses Jahr brauchst du dein Gehirn."],
+    ["Du hast dich schon durch Bauschaum gekämpft.", "", "Du hast dich schon durch Beton gekämpft."],
+    ["Aber dieses Jahr bringen wir das Ganze", "auf ein neues Level.", "", "Dieses Jahr brauchst du dein Gehirn."],
     ["Vor dir steht ein Tresor.", "Der Code hat 5 Ziffern.", "", "Jede Station dieser Reise verrät dir eine davon."],
     ["Station 1 ist dieses Spiel.", "", "Du entwickelst ja Spiele.", "Also ... angeblich. Mit KI."],
     ["Darum gibt's heute eine kleine Lernstunde:", "", "PROGRAMMIEREN OHNE KI.", "", "Copilot aus. ChatGPT aus. Gehirn an."],
